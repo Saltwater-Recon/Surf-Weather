@@ -91,7 +91,7 @@ async function getDetailedWaveSummary() {
   if (!array) {
     console.log('no data found for 42035, trying fallback 42091')
     data = await got(url).text()
-    regexp = /(42091.*)/gim // buoy 42091 - Trinity Shoal, LA
+    regexp = /(42019.*)/gim // buoy 42091 - Trinity Shoal, LA
     array = data.match(regexp)
   }
 
@@ -137,7 +137,8 @@ async function getDetailedWaveSummary() {
           ]) => ({
             timestamp: createTimestamp(year, month, day, hour, minute),
             wave_height,
-            swell_height,
+            // .8 specifically for buoy 42019
+            swell_height: swell_height * .8,
             swell_period,
             wind_wave_height,
             wind_wave_period,
