@@ -83,17 +83,17 @@ async function getDetailedWaveSummary() {
 
   const url = `https://www.ndbc.noaa.gov/data/hourly2/hour_${currentHour}.spec`
   let data = await got(url).text()
-  let regexp = /(42035.*)/gim // buoy 42035 - Galveston, TX
+  let regexp = /(42019.*)/gim // buoy 42035 - Galveston, TX
   let array = data.match(regexp)
 
   // Sorry 42035 is down :(
   // // if we dont find it, try fallback
-  if (!array) {
-    console.log('no data found for 42035, trying fallback 42091')
-    data = await got(url).text()
-    regexp = /(42019.*)/gim // buoy 42091 - Trinity Shoal, LA
-    array = data.match(regexp)
-  }
+  // if (!array) {
+  //   console.log('no data found for 42035, trying fallback 42091')
+  //   data = await got(url).text()
+  //   regexp = /(42019.*)/gim // buoy 42091 - Trinity Shoal, LA
+  //   array = data.match(regexp)
+  // }
 
   // if we dont find it, move on
   if (!array) return
