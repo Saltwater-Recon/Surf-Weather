@@ -48,4 +48,15 @@ describe('parseWaveSummary', () => {
   test('it returns null when 42035 is not in the file', () => {
     expect(parseWaveSummary([HEADER, OTHER_BUOYS].join('\n'))).toBeNull()
   })
+
+  test('it only matches 42035 as the station ID at the start of a line', () => {
+    // made-up station whose ID contains 42035
+    const lookalike =
+      'X42035  2026 12 05 17 40  0.9  0.8  5.9  0.5  4.2  SE SSE      STEEP  4.7 128'
+
+    expect(parseWaveSummary([HEADER, lookalike].join('\n'))).toBeNull()
+    expect(
+      parseWaveSummary([HEADER, lookalike, GALVESTON].join('\n'))
+    ).toHaveLength(2)
+  })
 })

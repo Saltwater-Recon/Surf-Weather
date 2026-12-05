@@ -82,7 +82,7 @@ function convertDirection(direction) {
  * buoy isn't in the file.
  */
 export function parseWaveSummary(specText) {
-  const array = specText.match(/(42035.*)/gim) // buoy 42035 - Galveston, TX
+  const array = specText.match(/^42035\s.*$/gm) // buoy 42035 - Galveston, TX
   if (!array) return null
 
   // column headers
@@ -231,6 +231,12 @@ async function getConditions() {
  * Gets current wave and condition data from Station 42035. Upserts into database, replacing existing records
  */
 export default async function () {
-  await getConditions()
-  getDetailedWaveSummary()
+  // Callers (node-cron, /pull/buoy, cli.js) don't await this, so an error
+  // here would be an unhandled rejection that stops the whole service.
+  try {
+    await getConditions()
+    await getDetailedWaveSummary()
+  } catch (error) {
+    console.error('Buoy update failed:', error)
+  }
 }
