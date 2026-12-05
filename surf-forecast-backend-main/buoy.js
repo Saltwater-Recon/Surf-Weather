@@ -76,27 +76,68 @@ function convertDirection(direction) {
   return CARDINAL_TO_DEGREE[direction]
 }
 
+/**
+ * Picks buoy 42035 (Galveston, TX) out of one of NOAA's hourly .spec files and
+ * turns each of its lines into a surf_conditions row. Returns null when the
+ * buoy isn't in the file.
+ */
+export function parseWaveSummary(specText) {
+  const array = specText.match(/(42035.*)/gim) // buoy 42035 - Galveston, TX
+  if (!array) return null
+
+  // column headers
+  // STN, YY, MM, DD, hh, mm, WVHT, SwH, SwP, WWH, WWP, SwD, WWD, STEEPNESS, APD, MWD
+
+  // map string into array, dumping STN
+  return array
+    .map((row) => row.split(/ +/).slice(1))
+    .map(
+      ([
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        wave_height,
+        swell_height,
+        swell_period,
+        wind_wave_height,
+        wind_wave_period,
+        swell_direction,
+        wind_wave_direction,
+        steepness,
+        avg_wave_period,
+        mean_wave_direction,
+      ]) => ({
+        timestamp: createTimestamp(year, month, day, hour, minute),
+        wave_height,
+        swell_height,
+        swell_period,
+        wind_wave_height,
+        wind_wave_period,
+        swell_direction: convertDirection(swell_direction),
+        wind_wave_direction: convertDirection(wind_wave_direction),
+        steepness,
+        avg_wave_period,
+        mean_wave_direction,
+      })
+    )
+}
+
 async function getDetailedWaveSummary() {
   const now = DateTime.now().toUTC().minus({ minutes: 30 }) // subtract delay
   const currentHour = now.hour.toString().padStart(2, '0')
   console.log(`Fetching NOAA buoy 42035 data at ${currentHour}:00 UTC`)
 
   const url = `https://www.ndbc.noaa.gov/data/hourly2/hour_${currentHour}.spec`
-  let data = await got(url).text()
-  let regexp = /(42019.*)/gim // buoy 42035 - Galveston, TX
-  let array = data.match(regexp)
+  const data = await got(url).text()
+  const parsed = parseWaveSummary(data)
 
-  // Sorry 42035 is down :(
-  // // if we dont find it, try fallback
-  // if (!array) {
-  //   console.log('no data found for 42035, trying fallback 42091')
-  //   data = await got(url).text()
-  //   regexp = /(42019.*)/gim // buoy 42091 - Trinity Shoal, LA
-  //   array = data.match(regexp)
-  // }
-
-  // if we dont find it, move on
-  if (!array) return
+  // if we dont find it, say so and move on
+  if (!parsed) {
+    console.log(`No buoy 42035 lines in ${url}`)
+    return
+  }
 
   // get wind_direction and wind_speed from buoy_conditions
   const {
@@ -107,49 +148,9 @@ async function getDetailedWaveSummary() {
     .order('timestamp', { ascending: false })
     .limit(1)
 
-  //-- Format the data --//
-
-  // column headers
-  // STN, YY, MM, DD, hh, mm, WVHT, SwH, SwP, WWH, WWP, SwD, WWD, STEEPNESS, APD, MWD
-
-  // map string into array, dumping STN
   const rows = (
     await Promise.all(
-      array
-        .map((row) => row.split(/ +/).slice(1))
-        .map(
-          ([
-            year,
-            month,
-            day,
-            hour,
-            minute,
-            wave_height,
-            swell_height,
-            swell_period,
-            wind_wave_height,
-            wind_wave_period,
-            swell_direction,
-            wind_wave_direction,
-            steepness,
-            avg_wave_period,
-            mean_wave_direction,
-          ]) => ({
-            timestamp: createTimestamp(year, month, day, hour, minute),
-            wave_height,
-            // .8 specifically for buoy 42019
-            swell_height: swell_height * .8,
-            swell_period,
-            wind_wave_height,
-            wind_wave_period,
-            swell_direction: convertDirection(swell_direction),
-            wind_wave_direction: convertDirection(wind_wave_direction),
-            steepness,
-            avg_wave_period,
-            mean_wave_direction,
-          })
-        )
-        .map((row) => asyncFormatMissingData('surf_conditions', row))
+      parsed.map((row) => asyncFormatMissingData('surf_conditions', row))
     )
   ).map((row) => ({
     ...row,
